@@ -1,0 +1,11 @@
+scenario,runs,warned_before_alarm,median_lead_s,max_lead_s,preventive_before_alarm,watch_warnings_per_run,runs_with_preventive_warning
+hard-slow-leak,10,9,120.0,180.0,0,,
+memory-leak,10,0,-330.0,-300.0,0,,
+disk-exhaustion,10,10,75.0,90.0,8,,
+queue-backlog,10,0,-45.0,-30.0,0,,
+multicloud-slow-leak,10,9,120.0,180.0,0,,
+multicloud-disk-filling,10,10,75.0,90.0,8,,
+multicloud-db-exhaustion,10,0,-360.0,-240.0,0,,
+control,10,,,,,1.1,0
+hard-noisy-control,10,,,,,1.6,0
+multicloud-control,10,,,,,1.1,0

@@ -1,0 +1,316 @@
+# Demo shop for the read-only Kubernetes connector.
+# Namespace shop is watched; namespace partners stands in for a third-party payment processor (psp) that only traces
+# reveal. Services export OpenTelemetry traces to CloudRAG X when the cloudragx-otlp Secret exists
+# (see docs/kubernetes.md); without it they run untraced.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: partners  # a third party's system: CloudRAG X does not watch it
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: shop
+  labels: {app: gateway, cloudragx.io/kind: api_gateway}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: gateway}}
+  template:
+    metadata:
+      labels: {app: gateway}
+      annotations: {cloudragx.io/metrics-port: "8080"}
+    spec:
+      containers:
+        - name: app
+          image: cragx-demo:1.0
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: CALLS, value: "http://frontend:8080/"}
+            - {name: OTEL_SERVICE_NAME, value: "gateway"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://host.docker.internal:8000/otlp"}
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              valueFrom: {secretKeyRef: {name: cloudragx-otlp, key: headers, optional: true}}
+            - {name: OTEL_TRACES_SAMPLER_ARG, value: "0.2"}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 96Mi}
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: shop
+spec:
+  selector: {app: gateway}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: shop
+  labels: {app: frontend, cloudragx.io/kind: service}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: frontend}}
+  template:
+    metadata:
+      labels: {app: frontend}
+      annotations: {cloudragx.io/metrics-port: "8080"}
+    spec:
+      containers:
+        - name: app
+          image: cragx-demo:1.0
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: CALLS, value: "http://auth:8080/,http://order:8080/"}
+            - {name: OTEL_SERVICE_NAME, value: "frontend"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://host.docker.internal:8000/otlp"}
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              valueFrom: {secretKeyRef: {name: cloudragx-otlp, key: headers, optional: true}}
+            - {name: OTEL_TRACES_SAMPLER_ARG, value: "0.2"}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 96Mi}
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: shop
+spec:
+  selector: {app: frontend}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  namespace: shop
+  labels: {app: auth, cloudragx.io/kind: service}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: auth}}
+  template:
+    metadata:
+      labels: {app: auth}
+      annotations: {cloudragx.io/metrics-port: "8080"}
+    spec:
+      containers:
+        - name: app
+          image: cragx-demo:1.0
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: CALLS, value: ""}
+            - {name: OTEL_SERVICE_NAME, value: "auth"}
+            - {name: CPU_WORK_MS, value: "2"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://host.docker.internal:8000/otlp"}
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              valueFrom: {secretKeyRef: {name: cloudragx-otlp, key: headers, optional: true}}
+            - {name: OTEL_TRACES_SAMPLER_ARG, value: "0.2"}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 96Mi}
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth
+  namespace: shop
+spec:
+  selector: {app: auth}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order
+  namespace: shop
+  labels: {app: order, cloudragx.io/kind: service}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: order}}
+  template:
+    metadata:
+      labels: {app: order}
+      annotations: {cloudragx.io/metrics-port: "8080"}
+    spec:
+      containers:
+        - name: app
+          image: cragx-demo:1.0
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: CALLS, value: "http://payment:8080/,http://inventory-db:8080/"}
+            - {name: OTEL_SERVICE_NAME, value: "order"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://host.docker.internal:8000/otlp"}
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              valueFrom: {secretKeyRef: {name: cloudragx-otlp, key: headers, optional: true}}
+            - {name: OTEL_TRACES_SAMPLER_ARG, value: "0.2"}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 96Mi}
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order
+  namespace: shop
+spec:
+  selector: {app: order}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment
+  namespace: shop
+  labels: {app: payment, cloudragx.io/kind: service}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: payment}}
+  template:
+    metadata:
+      labels: {app: payment}
+      annotations: {cloudragx.io/metrics-port: "8080"}
+    spec:
+      containers:
+        - name: app
+          image: cragx-demo:1.0
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: CALLS, value: "http://psp.partners:8080/"}
+            - {name: OTEL_SERVICE_NAME, value: "payment"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://host.docker.internal:8000/otlp"}
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              valueFrom: {secretKeyRef: {name: cloudragx-otlp, key: headers, optional: true}}
+            - {name: OTEL_TRACES_SAMPLER_ARG, value: "0.2"}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 96Mi}
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment
+  namespace: shop
+spec:
+  selector: {app: payment}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-db
+  namespace: shop
+  labels: {app: inventory-db, cloudragx.io/kind: database}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: inventory-db}}
+  template:
+    metadata:
+      labels: {app: inventory-db}
+      annotations: {cloudragx.io/metrics-port: "8080"}
+    spec:
+      containers:
+        - name: app
+          image: cragx-demo:1.0
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: CALLS, value: ""}
+            - {name: OTEL_SERVICE_NAME, value: "inventory-db"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://host.docker.internal:8000/otlp"}
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              valueFrom: {secretKeyRef: {name: cloudragx-otlp, key: headers, optional: true}}
+            - {name: OTEL_TRACES_SAMPLER_ARG, value: "0.2"}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 96Mi}
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-db
+  namespace: shop
+spec:
+  selector: {app: inventory-db}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: psp
+  namespace: partners
+  labels: {app: psp}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: psp}}
+  template:
+    metadata:
+      labels: {app: psp}
+      annotations: {cloudragx.io/metrics-port: "8080"}
+    spec:
+      containers:
+        - name: app
+          image: cragx-demo:1.0
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: CALLS, value: ""}
+            - {name: OTEL_SERVICE_NAME, value: "psp"}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 96Mi}
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: psp
+  namespace: partners
+spec:
+  selector: {app: psp}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: shop
+  labels: {app: loadgen, cloudragx.io/ignore: "true"}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: loadgen}}
+  template:
+    metadata:
+      labels: {app: loadgen}
+    spec:
+      containers:
+        - name: app
+          image: cragx-demo:1.0
+          imagePullPolicy: Never
+          env:
+            - {name: CALLS, value: "http://gateway:8080/"}
+            - {name: LOAD_RPS, value: "15"}
+            - {name: OTEL_TRACES_SAMPLER_ARG, value: "0.2"}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}

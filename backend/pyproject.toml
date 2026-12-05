@@ -1,0 +1,54 @@
+[project]
+name = "cloudragx"
+version = "0.1.0"
+description = "CloudRAG X - autonomous cloud reliability intelligence platform"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "pydantic>=2.9",
+  "pydantic-settings>=2.6",
+  "sqlalchemy>=2.0.36",
+  "alembic>=1.14",
+  "psycopg[binary]>=3.2",
+  "networkx>=3.4",
+  "numpy>=2.1",
+  "scikit-learn>=1.5",
+  "pyjwt>=2.10",
+  "pyyaml>=6.0",
+  "httpx>=0.28",
+  "clickhouse-connect>=0.8",
+]
+
+[project.optional-dependencies]
+llm = ["anthropic>=0.70"]
+k8s = ["kubernetes>=31.0"]
+otel = ["opentelemetry-proto>=1.27"]
+aws = ["boto3>=1.35"]
+azure = ["azure-identity>=1.17", "azure-mgmt-resourcegraph>=8.0", "azure-mgmt-monitor>=6.0", "azure-monitor-query>=1.4"]
+gcp = ["google-cloud-asset>=3.26", "google-cloud-monitoring>=2.22", "google-cloud-logging>=3.11"]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.8", "moto[ec2,elbv2,rds,lambda,sqs,cloudwatch,cloudtrail,elasticache,autoscaling,ecs,dynamodb,apigateway,apigatewayv2]>=5.0"]
+
+[project.scripts]
+cloudragx = "cloudragx.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cloudragx"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "B008"]

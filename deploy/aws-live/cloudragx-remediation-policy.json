@@ -1,0 +1,37 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LambdaRollback",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:ListVersionsByFunction",
+        "lambda:PublishVersion",
+        "lambda:UpdateFunctionCode",
+        "lambda:UpdateFunctionConfiguration"
+      ],
+      "Resource": "arn:aws:lambda:*:*:function:crx-live-*"
+    },
+    {
+      "Sid": "LambdaConsumersList",
+      "Effect": "Allow",
+      "Action": "lambda:ListEventSourceMappings",
+      "Resource": "*"
+    },
+    {
+      "Sid": "LambdaConsumersUpdate",
+      "Effect": "Allow",
+      "Action": "lambda:UpdateEventSourceMapping",
+      "Resource": "arn:aws:lambda:*:*:event-source-mapping:*",
+      "Condition": {"StringLike": {"lambda:FunctionArn": "arn:aws:lambda:*:*:function:crx-live-*"}}
+    },
+    {
+      "Sid": "DynamoDBCapacity",
+      "Effect": "Allow",
+      "Action": ["dynamodb:DescribeTable", "dynamodb:UpdateTable"],
+      "Resource": "arn:aws:dynamodb:*:*:table/crx-live-*"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# Local test cluster for the read-only Kubernetes connector: one control plane, two workers.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: cloudragx
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
